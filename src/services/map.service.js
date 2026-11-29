@@ -8,7 +8,7 @@ const MapService = ($http) => {
   const service = {
     getCity,
     getMapIcon,
-    getMapInstance
+    getMapInstance,
   };
 
   return service;
@@ -22,8 +22,8 @@ const MapService = ($http) => {
       params: {
         format: "json",
         q: name,
-        dedupe: 1
-      }
+        dedupe: 1,
+      },
     });
   }
 
@@ -37,7 +37,7 @@ const MapService = ($http) => {
       shadowSize: [41, 41],
       iconAnchor: [15, 41],
       shadowAnchor: [12, 41],
-      popupAnchor: [0, -43]
+      popupAnchor: [0, -43],
     };
   }
 
@@ -49,35 +49,22 @@ const MapService = ($http) => {
           isDeep: false,
           individual: {
             doWatch: false,
-            isDeep: false
-          }
+            isDeep: false,
+          },
         },
         center: {
           lat: 51.686,
           lng: 19.545,
-          zoom: 7
+          zoom: 7,
         },
         markers: {},
         events: {
           markers: {
-            enable: ["click", "mouseover", "mouseout"]
-          }
+            enable: ["click", "mouseover", "mouseout"],
+          },
         },
         layers: {
           baselayers: {
-            wiki: {
-              name: "Wikimedia Maps",
-              type: "xyz",
-              url: "//maps.wikimedia.org/osm-intl/{z}/{x}/{y}{r}.png",
-              layerOptions: {
-                subdomains: ["a", "b", "c"],
-                attribution:
-                  '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-                continuousWorld: true,
-                maxNativeZoom: 18,
-                maxZoom: 21
-              }
-            },
             osm: {
               name: "OpenStreetMap",
               type: "xyz",
@@ -88,9 +75,22 @@ const MapService = ($http) => {
                   '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
                 continuousWorld: true,
                 maxNativeZoom: 19,
-                maxZoom: 21
-              }
-            }
+                maxZoom: 21,
+              },
+            },
+            wiki: {
+              name: "Wikimedia Maps",
+              type: "xyz",
+              url: "//maps.wikimedia.org/osm-intl/{z}/{x}/{y}{r}.png",
+              layerOptions: {
+                subdomains: ["a", "b", "c"],
+                attribution:
+                  '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                continuousWorld: true,
+                maxNativeZoom: 18,
+                maxZoom: 21,
+              },
+            },
           },
           overlays: {
             monuments: {
@@ -106,14 +106,14 @@ const MapService = ($http) => {
                   new L.DivIcon({
                     html: `<div><span>${cluster.getChildCount()}</span></div>`,
                     className: "marker-cluster marker-cluster-small",
-                    iconSize: new L.Point(40, 40)
-                  })
-              }
-            }
-          }
-        }
+                    iconSize: new L.Point(40, 40),
+                  }),
+              },
+            },
+          },
+        },
       },
-      options
+      options,
     );
   }
 };
