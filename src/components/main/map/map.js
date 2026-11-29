@@ -1,11 +1,24 @@
-import L from 'leaflet';
+import L from "leaflet";
 
-import './map.scss';
-import template from './map.html';
+import "./map.scss";
+import template from "./map.html";
 
-const MapComponent = { controller, template };
+const MapComponent = {controller, template};
 
-function controller($location, $q, $scope, $state, $stateParams, $timeout, $window, langService, leafletData, localStorageService, mapService, wikidata) {
+function controller(
+  $location,
+  $q,
+  $scope,
+  $state,
+  $stateParams,
+  $timeout,
+  $window,
+  langService,
+  leafletData,
+  localStorageService,
+  mapService,
+  wikidata,
+) {
   const vm = this;
   const langs = langService.getUserLanguages();
 
@@ -17,38 +30,79 @@ function controller($location, $q, $scope, $state, $stateParams, $timeout, $wind
 
   vm.dict = {
     types: [
-      { label: 'Art', value: '838948' },
-      { label: 'Building', value: '41176' },
-      { label: 'Castle', value: '23413' },
-      { label: 'Cemetery', value: '39614' },
-      { label: 'Library', value: '7075' },
-      { label: 'Manor house', value: '879050' },
-      { label: 'Park', value: '22698' },
-      { label: 'Place of worship', value: '1370598' },
-      { label: 'Residential building', value: '11755880' },
+      {label: "Art", value: "838948"},
+      {label: "Building", value: "41176"},
+      {label: "Castle", value: "23413"},
+      {label: "Cemetery", value: "39614"},
+      {label: "Library", value: "7075"},
+      {label: "Manor house", value: "879050"},
+      {label: "Park", value: "22698"},
+      {label: "Place of worship", value: "1370598"},
+      {label: "Residential building", value: "11755880"},
     ],
   };
-  vm.filter = angular.extend({ heritage: 1 }, $stateParams);
+  vm.filter = angular.extend({heritage: 1}, $stateParams);
   vm.list = [];
   vm.listParams = {};
   vm.loading = false;
   vm.loadingMap = true;
 
-  vm.map = mapService.getMapInstance({ center: { lat: 49.4967, lng: 12.4805, zoom: 4 } });
+  vm.map = mapService.getMapInstance({
+    center: {lat: 49.4967, lng: 12.4805, zoom: 4},
+  });
 
   vm.filterMap = filterMap;
-  vm.showMyMap = () => { vm.contentScrolled = true; };
-  vm.showMyList = () => { vm.contentScrolled = false; };
+  vm.showMyMap = () => {
+    vm.contentScrolled = true;
+  };
+  vm.showMyList = () => {
+    vm.contentScrolled = false;
+  };
   vm.zoomToID = zoomToID;
+
+  // Fullscreen
+  const doc = $window.document;
+  vm.isFullscreen = false;
+  vm.toggleFullscreen = toggleFullscreen;
+
+  doc.addEventListener("fullscreenchange", onFullscreenChange);
+  $scope.$on("$destroy", () => {
+    doc.removeEventListener("fullscreenchange", onFullscreenChange);
+  });
+  // Fullscreen
 
   // init
 
   init();
 
   // functions
+  function toggleFullscreen(event) {
+    const container = event.currentTarget.parentNode;
 
+    const action =
+      doc.fullscreenElement === container
+        ? doc.exitFullscreen()
+        : container.requestFullscreen();
+
+    action.catch((error) => console.warn(error));
+  }
+  //fullscreen
+  function onFullscreenChange() {
+    $scope.$evalAsync(() => {
+      vm.isFullscreen = !!(
+        doc.fullscreenElement &&
+        doc.fullscreenElement.classList.contains("list__map")
+      );
+    });
+    $timeout(() => {
+      leafletData.getMap().then((map) => {
+        map.invalidateSize({pan: false});
+      });
+    }, 0);
+  }
+  //fullscreen
   function filterMap() {
-    $state.transitionTo('main.map', vm.filter, { notify: false });
+    $state.transitionTo("main.map", vm.filter, {notify: false});
     leafletData.getMap().then((map) => {
       if (map.getZoom() > 10) {
         getDataBB(map.getBounds());
@@ -57,9 +111,9 @@ function controller($location, $q, $scope, $state, $stateParams, $timeout, $wind
   }
 
   function init() {
-    $scope.$on('centerUrlHash', (event, centerHash) => {
+    $scope.$on("centerUrlHash", (event, centerHash) => {
       vm.filter.c = centerHash;
-      $state.transitionTo('main.map', vm.filter, { notify: false });
+      $state.transitionTo("main.map", vm.filter, {notify: false});
     });
 
     $timeout(() => {
@@ -68,7 +122,7 @@ function controller($location, $q, $scope, $state, $stateParams, $timeout, $wind
         if (map.getZoom() > 10) {
           getDataBB(map.getBounds());
         }
-        map.on('moveend', () => {
+        map.on("moveend", () => {
           if (stopLoad) {
             stopLoad = false;
             return;
@@ -77,13 +131,13 @@ function controller($location, $q, $scope, $state, $stateParams, $timeout, $wind
             getDataBB(map.getBounds());
           }
         });
-        map.on('dragstart zoomstart', () => {
+        map.on("dragstart zoomstart", () => {
           canceler.resolve();
         });
       });
     }, 100);
 
-    $window.document.title = 'Wiki Loves Monuments Map';
+    $window.document.title = "Wiki Loves Monuments Map";
   }
 
   function getDataBB(bounds) {
@@ -91,13 +145,21 @@ function controller($location, $q, $scope, $state, $stateParams, $timeout, $wind
     canceler.resolve();
     canceler = $q.defer();
 
-    const imageOptions = ['MINUS { ?item wdt:P18 ?image . }', '?item wdt:P18 ?image .'];
-    const image = imageOptions[vm.filter.image] || 'OPTIONAL { ?item wdt:P18 ?image . }';
+    const imageOptions = [
+      "MINUS { ?item wdt:P18 ?image . }",
+      "?item wdt:P18 ?image .",
+    ];
+    const image =
+      imageOptions[vm.filter.image] || "OPTIONAL { ?item wdt:P18 ?image . }";
 
-    const wikipediaOptions = ['FILTER NOT EXISTS { ?article schema:about ?item } .', 'FILTER EXISTS { ?article schema:about ?item } .'];
-    const wikipedia = wikipediaOptions[vm.filter.wikipedia] || '';
+    const wikipediaOptions = [
+      "FILTER NOT EXISTS { ?article schema:about ?item } .",
+      "FILTER EXISTS { ?article schema:about ?item } .",
+    ];
+    const wikipedia = wikipediaOptions[vm.filter.wikipedia] || "";
 
-    request = wikidata.getSPARQL(`SELECT ?item ?itemLabel ?admin ?adminLabel ?image ?coord ?heritage WHERE {
+    request = wikidata.getSPARQL(
+      `SELECT ?item ?itemLabel ?admin ?adminLabel ?image ?coord ?heritage WHERE {
         SERVICE wikibase:box {
           ?item wdt:P625 ?coord .
           bd:serviceParam wikibase:cornerWest "Point(${bounds.getSouthWest().lng} ${bounds.getSouthWest().lat})"^^geo:wktLiteral .
@@ -106,37 +168,69 @@ function controller($location, $q, $scope, $state, $stateParams, $timeout, $wind
         OPTIONAL { ?item wdt:P131 ?admin . }
         ${image}
         ${getHeritageFilter()}
-        ${vm.filter.type ? `?item wdt:P31 ?type . ?type wdt:P279* wd:Q${vm.filter.type} .` : 'OPTIONAL { ?item wdt:P31 ?type }'}
+        ${vm.filter.type ? `?item wdt:P31 ?type . ?type wdt:P279* wd:Q${vm.filter.type} .` : "OPTIONAL { ?item wdt:P31 ?type }"}
         ${wikipedia}
-        SERVICE wikibase:label { bd:serviceParam wikibase:language "${langs.map(lang => lang.code).join(',')}" }
-      }`, { timeout: canceler.promise });
+        SERVICE wikibase:label { bd:serviceParam wikibase:language "${langs.map((lang) => lang.code).join(",")}" }
+      }`,
+      {timeout: canceler.promise},
+    );
 
-    request.then((data) => {
-      vm.map.markers = {};
-      // http://stackoverflow.com/a/36744732/1418878
-      const list = data
-        .map(element => setListElement(element))
-        .filter((element, index, array) => array.findIndex(t => t.name.value_id === element.name.value_id) === index);
-      vm.total = list.length;
-      vm.list = list
-        .slice(0, 2000)
-        .sort((a, b) => (a.name.value > b.name.value) ? 1 : ((b.name.value > a.name.value) ? -1 : 0));
-      vm.list.forEach((element) => {
-        vm.map.markers[element.name.value_id] = setMarker(element);
+    request
+      .then((data) => {
+        vm.map.markers = {};
+        // http://stackoverflow.com/a/36744732/1418878
+        const list = data
+          .map((element) => setListElement(element))
+          .filter(
+            (element, index, array) =>
+              array.findIndex(
+                (t) => t.name.value_id === element.name.value_id,
+              ) === index,
+          );
+        vm.total = list.length;
+        vm.list = list
+          .slice(0, 2000)
+          .sort((a, b) =>
+            a.name.value > b.name.value
+              ? 1
+              : b.name.value > a.name.value
+                ? -1
+                : 0,
+          );
+        vm.list.forEach((element) => {
+          vm.map.markers[element.name.value_id] = setMarker(element);
+        });
+
+        let timeout = null;
+        $scope.$on("leafletDirectiveMarker.mouseover", (event, marker) => {
+          timeout = $timeout(() => {
+            showPopup(event, marker);
+          }, 250);
+        });
+        $scope.$on("leafletDirectiveMarker.mouseout", () => {
+          $timeout.cancel(timeout);
+        });
+        $scope.$on("leafletDirectiveMarker.click", showPopup);
+        vm.loading = false;
+      })
+      .catch(() => {
+        vm.loading = false;
       });
-
-      let timeout = null;
-      $scope.$on('leafletDirectiveMarker.mouseover', (event, marker) => { timeout = $timeout(() => { showPopup(event, marker); }, 250); });
-      $scope.$on('leafletDirectiveMarker.mouseout', () => { $timeout.cancel(timeout); });
-      $scope.$on('leafletDirectiveMarker.click', showPopup);
-      vm.loading = false;
-    }).catch(() => {
-      vm.loading = false;
-    });
   }
 
   function getHeritageFilter() {
-    const query = ["P1435", "P2186", "P1459", "P1460", "P1216", "P709", "P718", "P5694"].map(id => `{ ?item p:${id} ?monument }`).join(' UNION ');
+    const query = [
+      "P1435",
+      "P2186",
+      "P1459",
+      "P1460",
+      "P1216",
+      "P709",
+      "P718",
+      "P5694",
+    ]
+      .map((id) => `{ ?item p:${id} ?monument }`)
+      .join(" UNION ");
     return query;
   }
 
@@ -146,7 +240,10 @@ function controller($location, $q, $scope, $state, $stateParams, $timeout, $wind
    */
   function getImage(image) {
     if (image) {
-      const newImage = image.value.replace('wiki/Special:FilePath', 'w/index.php?title=Special:Redirect/file');
+      const newImage = image.value.replace(
+        "wiki/Special:FilePath",
+        "w/index.php?title=Special:Redirect/file",
+      );
       return `${newImage}&width=120`;
     }
     return false;
@@ -156,37 +253,46 @@ function controller($location, $q, $scope, $state, $stateParams, $timeout, $wind
     const id = element.item.value;
     const obj = {
       name: {
-        value_id: id.substring(id.indexOf('/Q') + 1),
+        value_id: id.substring(id.indexOf("/Q") + 1),
         value: element.itemLabel.value,
       },
-      coord: element.coord.value ? element.coord.value.replace('Point(', '').replace(')', '').split(' ') : false,
+      coord: element.coord.value
+        ? element.coord.value.replace("Point(", "").replace(")", "").split(" ")
+        : false,
       image: getImage(element.image),
     };
     if (element.admin) {
       obj.admin = {
-        value_id: element.admin.value.substring(element.admin.value.indexOf('/Q') + 1),
-        value: element.adminLabel ? element.adminLabel.value : element.admin.value.substring(element.admin.value.indexOf('/Q') + 1),
+        value_id: element.admin.value.substring(
+          element.admin.value.indexOf("/Q") + 1,
+        ),
+        value: element.adminLabel
+          ? element.adminLabel.value
+          : element.admin.value.substring(
+              element.admin.value.indexOf("/Q") + 1,
+            ),
       };
     }
     return obj;
   }
 
   function setMap(item) {
-    if (!item || !item.id) { return; }
+    if (!item || !item.id) {
+      return;
+    }
     vm.loading = true;
-    wikidata.getById(item.id)
-      .then((data) => {
-        const element = Object.values(data)[0];
-        const coords = element.claims.P625;
-        if (coords) {
-          const lat = coords.values[0].value.latitude;
-          const lng = coords.values[0].value.longitude;
-          leafletData.getMap().then((map) => {
-            map.setView([lat, lng], 14);
-            getDataBB(map.getBounds());
-          });
-        }
-      });
+    wikidata.getById(item.id).then((data) => {
+      const element = Object.values(data)[0];
+      const coords = element.claims.P625;
+      if (coords) {
+        const lat = coords.values[0].value.latitude;
+        const lng = coords.values[0].value.longitude;
+        leafletData.getMap().then((map) => {
+          map.setView([lat, lng], 14);
+          getDataBB(map.getBounds());
+        });
+      }
+    });
   }
 
   function setMarker(element) {
@@ -194,14 +300,16 @@ function controller($location, $q, $scope, $state, $stateParams, $timeout, $wind
       data: element,
       lat: +element.coord[1],
       lng: +element.coord[0],
-      layer: 'monuments',
+      layer: "monuments",
       icon: mapService.getMapIcon(element),
     };
   }
 
   function showPopup(event, marker) {
-    if (marker.leafletEvent.type === 'click') {
-      const item = vm.list.filter(element => element.name.value_id === marker.model.data.name.value_id)[0];
+    if (marker.leafletEvent.type === "click") {
+      const item = vm.list.filter(
+        (element) => element.name.value_id === marker.model.data.name.value_id,
+      )[0];
       vm.highlighted = item.name.value_id;
       vm.topIndex = vm.list.indexOf(item);
     }
@@ -209,7 +317,10 @@ function controller($location, $q, $scope, $state, $stateParams, $timeout, $wind
     if (marker.leafletObject.getPopup() && marker.leafletObject.isPopupOpen()) {
       return;
     }
-    if (marker.leafletObject.getPopup() && !marker.leafletObject.isPopupOpen()) {
+    if (
+      marker.leafletObject.getPopup() &&
+      !marker.leafletObject.isPopupOpen()
+    ) {
       marker.leafletObject.openPopup();
       return;
     }
@@ -222,11 +333,11 @@ function controller($location, $q, $scope, $state, $stateParams, $timeout, $wind
                 </div>
                 <div class="md-list-item-text" layout="column">
                   <p>${data.name.value}</p>
-                  <p class="muted">${data.admin ? data.admin.value : ''}</p>
+                  <p class="muted">${data.admin ? data.admin.value : ""}</p>
                 </div>
               </md-list-item>`;
 
-    const popup = L.popup({ autoPan: false }).setContent(text);
+    const popup = L.popup({autoPan: false}).setContent(text);
     marker.leafletObject.bindPopup(popup);
     marker.leafletObject.openPopup();
   }
@@ -249,7 +360,5 @@ function controller($location, $q, $scope, $state, $stateParams, $timeout, $wind
 }
 
 export default () => {
-  angular
-    .module('monumental')
-    .component('moMap', MapComponent);
+  angular.module("monumental").component("moMap", MapComponent);
 };
